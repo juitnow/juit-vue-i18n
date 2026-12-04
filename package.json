@@ -1,6 +1,6 @@
 {
   "name": "@juit/vue-i18n",
-  "version": "1.1.6",
+  "version": "1.1.7",
   "keywords": [
     "i18n",
     "internationalization",
@@ -46,9 +46,9 @@
     "@types/jsdom": "^30.0.0",
     "expect-type": "^1.4.0",
     "jsdom": "^31.0.1",
-    "vue": "^3.5.46"
+    "vue": "^3.5.47"
   },
   "peerDependencies": {
-    "vue": "^3.5.46"
+    "vue": "^3.5.47"
   }
 }
