@@ -175,6 +175,9 @@ workflow stops on failure, so run lint separately if coverage blocks it.
   language. Setting the region to `undefined` removes it.
 - Translation lookup tries the current regional variant, current base language,
   configured default regional variant, and default base language, where present.
+- `DefaultLanguage` intentionally accepts any ISO language, not only the
+  configured `languages`: those are the languages with translations, while
+  `defaultLanguage` is the language requested by the user.
 - `Intl.Locale` canonicalizes some ISO language codes to other codes. The
   resulting mismatch for a few languages is an accepted limitation; do not add
   an alias table merely to eliminate it.
@@ -231,12 +234,16 @@ workflow stops on failure, so run lint separately if coverage blocks it.
 - Keep no mutable module-level state. Each translator copies its messages and
   builds its own format dictionaries, so locale changes, updates, and configured
   aliases never reach other translators or the caller's options. Tests in
-  `01-i18n` and `02-app` cover this for formats and shared options.
+  `01-i18n` and `02-app` cover this for formats and shared options. Built-in
+  format dictionaries are shared, so keep them and their options deeply frozen.
 
 ### Formatting and reference data
 
 - Date time-zone precedence is explicit argument, format option, configured
   default, then runtime default. Do not mutate the caller's options.
+- `d()` returns an empty string for null, undefined, and empty input. Invalid
+  dates warn and return an empty string before resolving the format, because
+  `Intl.DateTimeFormat#format` throws on them and would break rendering.
 - The date formatter uses `Object.create` with an own `timeZone` descriptor to
   preserve inherited/non-enumerable options and override readonly time zones.
   The changed getter receiver is an accepted edge case for private-field getters.

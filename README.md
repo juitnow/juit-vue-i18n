@@ -464,7 +464,8 @@ In a template, use `$d(...)` with the same arguments:
 An [`Intl.DateTimeFormatOptions`][5] object can also be specified
 as a second parameter to fine-tune the formatting. Inputs may be a `Date`,
 a date string, or milliseconds since the Unix epoch. Null, undefined, and an
-empty string produce an empty string.
+empty string produce an empty string. Invalid dates (such as an unparsable
+string or `NaN`) also produce an empty string and log a warning.
 
 The third parameter, if specified, can be used to override the time zone used
 when formatting the date. This is useful when time zones are specified in

@@ -115,6 +115,8 @@ For placeholder and pipe escaping, refer to
   when formatted output must agree.
 - Date time zone precedence is the explicit argument, format option, configured
   default, then runtime default. Options passed by the caller are not modified.
+- `d()` returns an empty string for null, undefined, and empty input. Invalid
+  dates also return an empty string and log a warning instead of throwing.
 - The package uses native `Intl` APIs and provides no polyfills. Currency aliases
   come from `Intl.supportedValuesOf('currency')`; the static union may differ
   from runtime support. Full locale negotiation, CLDR plural rules, and richer
