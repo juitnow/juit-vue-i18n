@@ -1028,6 +1028,58 @@ describe('I18N Plugin', () => {
     expect(translator.n(1234.56, 'EUR')).toEqual('1.234,56\xA0€')
   })
 
+  it('should isolate configured formats from translators created later', () => {
+    const date = new Date(1234567890123)
+    const configured = makeTranslator({
+      defaultLanguage: 'en-US',
+      defaultTimeZone: 'UTC',
+      dateTimeFormats: {
+        default: { year: 'numeric' },
+        date: { month: 'long' },
+        custom: { weekday: 'long' },
+      },
+      numberFormats: {
+        default: { style: 'percent' },
+        EUR: { style: 'currency', currency: 'EUR', currencyDisplay: 'code' },
+        custom: { style: 'unit', unit: 'meter' },
+      },
+    })
+
+    // Overridden built-ins and custom aliases apply to the configured translator.
+    expect(configured.d(date)).toEqual('2009')
+    expect(configured.d(date, 'date')).toEqual('February')
+    expect(configured.d(date, 'custom')).toEqual('Friday')
+    expect(configured.n(0.5)).toEqual('50%')
+    expect(configured.n(1234.5, 'EUR')).toEqual(
+      new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR', currencyDisplay: 'code' }).format(1234.5),
+    )
+    expect(configured.n(3, 'custom')).toEqual('3 m')
+
+    // A translator created afterwards sees only the built-in formats.
+    const unconfigured = makeTranslator({ defaultLanguage: 'en-US', defaultTimeZone: 'UTC' })
+    function formatDate(options: Intl.DateTimeFormatOptions): string {
+      return new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(date)
+    }
+
+    expect(unconfigured.d(date)).toEqual(formatDate({ dateStyle: 'medium', timeStyle: 'medium' }))
+    expect(unconfigured.d(date, 'date')).toEqual(formatDate({ dateStyle: 'medium' }))
+    expect(unconfigured.n(0.5)).toEqual('0.5')
+    expect(unconfigured.n(1234.5, 'EUR')).toEqual('€1,234.50')
+
+    const warnings = captureWarnings(() => {
+      expect(unconfigured.d(date, 'custom')).toEqual(formatDate({}))
+      expect(unconfigured.n(3, 'custom')).toEqual('3')
+    })
+    expect(warnings).toEqual([
+      '[Vue warn]: DateTimeFormat alias "custom" not found',
+      '[Vue warn]: NumberFormat alias "custom" not found',
+    ])
+
+    // The configured translator keeps its own formats.
+    expect(configured.d(date)).toEqual('2009')
+    expect(configured.n(0.5)).toEqual('50%')
+  })
+
   describe('Edge Cases', () => {
     it('should warn with invalid locales', () => {
       const warnings = captureWarnings(() => {

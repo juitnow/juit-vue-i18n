@@ -228,6 +228,10 @@ workflow stops on failure, so run lint separately if coverage blocks it.
   updates do not notify consumers.
 - Preserve `Map` storage for messages and null-prototype format dictionaries:
   keys such as `constructor` and `__proto__` must not resolve inherited entries.
+- Keep no mutable module-level state. Each translator copies its messages and
+  builds its own format dictionaries, so locale changes, updates, and configured
+  aliases never reach other translators or the caller's options. Tests in
+  `01-i18n` and `02-app` cover this for formats and shared options.
 
 ### Formatting and reference data
 

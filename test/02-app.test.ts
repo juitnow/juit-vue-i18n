@@ -54,6 +54,40 @@ describe('I18n Plugin with Vue Apps', () => {
     expect(other.t('hello')).toEqual('Hello, World!')
   })
 
+  it('should isolate translation updates from apps sharing the same options', () => {
+    const snapshot = structuredClone(options.translations)
+    const first = createApp({}).use(i18n, options)
+    const second = createApp({}).use(i18n, options)
+    const translator = first.runWithContext(() => useTranslator())
+    const other = second.runWithContext(() => useTranslator())
+
+    translator.updateTranslations({ hello: { en: 'Updated' }, cats: { de: ['eine Katze', 'viele Katzen'] } })
+    translator.updateLanguageTranslations('de-AT', { hello: 'Servus!' })
+    // Untyped keys verify that new entries are not added to the shared dictionary.
+    translator.updateTranslations({ extra: { en: 'Extra' } } as any)
+
+    expect(translator.t('hello')).toEqual('Updated')
+    expect(translator.hasTranslation('extra')).toEqual(true)
+
+    // The caller's dictionary is unchanged.
+    expect(options.translations).toEqual(snapshot)
+
+    // An existing app and one created after the updates see the original messages.
+    const third = createApp({}).use(i18n, options)
+    const later = third.runWithContext(() => useTranslator())
+    for (const isolated of [other, later]) {
+      isolated.language = 'en'
+      expect(isolated.t('hello')).toEqual('Hello, World!')
+      expect(isolated.hasTranslation('extra')).toEqual(false)
+
+      isolated.language = 'de'
+      expect(isolated.tc('cats', 0)).toEqual('keine Katzen')
+
+      isolated.region = 'AT'
+      expect(isolated.t('hello')).toEqual('Hallo, Österreich!')
+    }
+  })
+
   it('should support extracted translator methods and utilities', () => {
     const app = createApp({}).use(i18n, options)
     const translator = app.runWithContext(() => useTranslator())
