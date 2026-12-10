@@ -33,7 +33,7 @@ export interface TranslationParams {
  *
  * Strings and numbers are passed to the `Date` constructor. Numbers are
  * milliseconds since the Unix epoch. Null, undefined, and empty strings
- * produce an empty string.
+ * produce an empty string; invalid dates also warn.
  */
 export type DateInput = Date | string | number | null | undefined
 
@@ -85,9 +85,10 @@ export interface Translator {
    * Format a date and time according to the current locale.
    *
    * Accepts a built-in/custom alias or `Intl.DateTimeFormatOptions`;
-   * omitting the format selects `default`. Null, undefined, or an empty string
-   * produces an empty string. Time zone precedence: explicit argument, format
-   * option, configured default, then runtime default.
+   * omitting the format selects `default`. Null, undefined, an empty string, or
+   * an invalid date produces an empty string; invalid dates also warn. Time
+   * zone precedence: explicit argument, format option, configured default,
+   * then runtime default.
    */
   d(date?: DateInput, format?: DateTimeFormatAlias | Intl.DateTimeFormatOptions, timeZone?: string): string
 
@@ -122,25 +123,33 @@ export interface Translator {
   hasTranslation(key: string): key is TranslationKey
 
   /** Locale display names, flags, and the deprecated update alias. */
-  utils: {
-    /** Return a language name in the current locale. */
-    language(code: ISOLanguage): string
+  utils: TranslatorUtils
+}
 
-    /** Return a country or region name in the current locale. */
-    country(code: ISOCountry | 'EU' | 'UN'): string
+export interface TranslatorUtils {
+  /** Return a language name in the current locale. */
+  language(code: ISOLanguage): string
 
-    /** Return the flag emoji for a country, the EU, or the UN. */
-    flag(code: ISOCountry | 'EU' | 'UN'): string
+  /** Return a country or region name in the current locale. */
+  country(code: ISOCountry | 'EU' | 'UN'): string
 
-    /** @deprecated Use `translator.updateTranslations(...)` instead. */
-    updateTranslations: Translator['updateTranslations']
-  }
+  /** Return the flag emoji for a country, the EU, or the UN. */
+  flag(code: ISOCountry | 'EU' | 'UN'): string
+
+  /** @deprecated Use `translator.updateTranslations(...)` instead. */
+  updateTranslations: Translator['updateTranslations']
 }
 
 /* ===== TRANSLATOR IMPLEMENTATION ========================================== */
 
-/** Built-in date and time format aliases. */
-const DEFAULT_DATE_TIME_FORMATS = {
+/** Freeze a format dictionary and each of its option objects. */
+function freezeFormats<T extends Readonly<Record<string, object>>>(formats: T): Readonly<T> {
+  for (const options of Object.values(formats)) Object.freeze(options)
+  return Object.freeze(formats)
+}
+
+/** Built-in date and time format aliases, deeply frozen and shared by all translators. */
+const DEFAULT_DATE_TIME_FORMATS = freezeFormats({
   default: { dateStyle: 'medium', timeStyle: 'medium' },
   short: { dateStyle: 'short', timeStyle: 'short' },
   medium: { dateStyle: 'medium', timeStyle: 'medium' },
@@ -160,13 +169,13 @@ const DEFAULT_DATE_TIME_FORMATS = {
   mediumTime: { timeStyle: 'medium' },
   longTime: { timeStyle: 'long' },
   fullTime: { timeStyle: 'full' },
-} as const satisfies DateTimeFormats
+} as const satisfies DateTimeFormats)
 
-/** Built-in number formats, using the currency codes supported by the runtime. */
-const DEFAULT_NUMBER_FORMATS = {
+/** Built-in number formats for runtime currencies, deeply frozen and shared by all translators. */
+const DEFAULT_NUMBER_FORMATS = freezeFormats({
   ...Object.fromEntries(ISO_CURRENCIES.map((currency) => [currency, { style: 'currency', currency }])),
   default: {},
-} as const satisfies NumberFormats
+} as const satisfies NumberFormats)
 
 /** Warn about codes absent from the language and country tables. */
 function checkLocale(locale: Intl.Locale): void {
@@ -191,6 +200,8 @@ class TranslatorImpl implements Translator {
   private readonly _languages: ComputedRef<LanguageKeys>
   private readonly _translationSignal = shallowRef<object>({})
   private readonly _cache = new Map<string, Map<string, TranslationTemplate>>()
+
+  utils: TranslatorUtils
 
   /* ===== CONSTRUCTOR ====================================================== */
 
@@ -241,6 +252,15 @@ class TranslatorImpl implements Translator {
       if (!order.includes(defaultLocale.language)) order.push(defaultLocale.language)
       return order as any as LanguageKeys
     })
+
+    // Utilities (bound)
+    const utils = new TranslatorUtilsImpl(this)
+    this.utils = {
+      country: utils.country.bind(utils),
+      flag: utils.flag.bind(utils),
+      language: utils.language.bind(utils),
+      updateTranslations: this.updateTranslations.bind(this),
+    }
   }
 
   /* ===== PRIVATE METHODS ================================================== */
@@ -340,6 +360,12 @@ class TranslatorImpl implements Translator {
 
     const date = input instanceof Date ? input : new Date(input)
 
+    // Intl throws on invalid dates; treat them like missing input instead.
+    if (Number.isNaN(date.getTime())) {
+      warn(`Invalid date "${String(input)}"`)
+      return ''
+    }
+
     let options: Intl.DateTimeFormatOptions | undefined
     if (typeof format === 'string') {
       options = this._dateTimeFormats[format]
@@ -400,28 +426,27 @@ class TranslatorImpl implements Translator {
     }
     this.updateTranslations(updates)
   }
+}
 
-  /* ===== UTILITIES ======================================================== */
+/* ===== UTILITIES ========================================================== */
 
-  utils: Translator['utils'] = {
-    updateTranslations: (updates) => {
-      this.updateTranslations(updates)
-    },
+class TranslatorUtilsImpl implements Omit<TranslatorUtils, 'updateTranslations'> {
+  constructor(private readonly _translator: TranslatorImpl) {}
 
-    language: (code) => {
-      return new Intl.DisplayNames(this.locale, { type: 'language' }).of(code)!
-    },
-    country: (code): string => {
-      return new Intl.DisplayNames(this.locale, { type: 'region' }).of(code)!
-    },
+  language(code: ISOLanguage): string {
+    return new Intl.DisplayNames(this._translator.locale, { type: 'language' }).of(code)!
+  }
+  country(code: ISOCountry | 'EU' | 'UN'): string {
+    return new Intl.DisplayNames(this._translator.locale, { type: 'region' }).of(code)!
+  }
 
-    flag: (code): string => {
-      return [...code] // oxlint-disable-line typescript/no-misused-spread
-        .map((c) => c.codePointAt(0)!)
-        .map((n) => 0x1f1a5 + n)
-        .map((n) => String.fromCodePoint(n))
-        .join('')
-    },
+  flag(code: ISOCountry | 'EU' | 'UN'): string {
+    // oxlint-disable-next-line typescript/no-misused-spread
+    return [...code]
+      .map((c) => c.codePointAt(0)!)
+      .map((n) => 0x1f1a5 + n)
+      .map((n) => String.fromCodePoint(n))
+      .join('')
   }
 }
 
