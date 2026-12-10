@@ -1178,6 +1178,23 @@ describe('I18N Plugin', () => {
       expect(warnings).toEqual(['[Vue warn]: DateTimeFormat alias "bogus" not found'])
     })
 
+    it('should warn and return an empty string for invalid dates', () => {
+      const warnings = captureWarnings(() => {
+        const translator = makeTranslator({ defaultLanguage: 'en' })
+        expect(translator.d('garbage')).toEqual('')
+        expect(translator.d(Number.NaN, 'date')).toEqual('')
+        expect(translator.d(new Date(Number.NaN), { year: 'numeric' }, 'UTC')).toEqual('')
+        // An invalid date returns before resolving the format alias.
+        expect(translator.d('garbage', 'bogus')).toEqual('')
+      })
+      expect(warnings).toEqual([
+        '[Vue warn]: Invalid date "garbage"',
+        '[Vue warn]: Invalid date "NaN"',
+        '[Vue warn]: Invalid date "Invalid Date"',
+        '[Vue warn]: Invalid date "garbage"',
+      ])
+    })
+
     it('should warn when the number format is invalid', () => {
       const warnings = captureWarnings(() => {
         const translator = makeTranslator({ defaultLanguage: 'en' })
