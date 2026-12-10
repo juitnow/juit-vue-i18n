@@ -1,4 +1,8 @@
 {
+  // TypeScript 7 > Experimental: Use Tsgo
+  "js/ts.experimental.useTsgo": true,
+  // Optional: use a local TypeScript package directory.
+  "js/ts.tsdk.path": "./node_modules/typescript",
   // Enable type-aware features for the OXC extension
   "oxc.typeAware": true,
   // Set the default formatter to the OXC extension

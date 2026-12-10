@@ -325,7 +325,7 @@ class TranslatorImpl implements Translator {
 
   tc(translation: TranslationKey | Translation, n: number, params?: TranslationParams): string {
     // Track message updates in component renders and computed translations.
-    void this._translationSignal.value
+    void (() => this._translationSignal.value)() // track signal
     const template = this._getTemplate(translation, this._languages.value)
     const format = new Intl.NumberFormat(this.locale, this._numberFormats['default'])
     return replaceParams(template, { n, ...params }, format)
@@ -359,7 +359,7 @@ class TranslatorImpl implements Translator {
   }
 
   hasTranslation(key: string): key is TranslationKey {
-    void this._translationSignal.value
+    void (() => this._translationSignal.value)() // track signal
     return this._translations.has(key)
   }
 
