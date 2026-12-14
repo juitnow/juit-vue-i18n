@@ -1,6 +1,6 @@
 {
   "name": "@juit/vue-i18n",
-  "version": "1.1.9",
+  "version": "1.1.10",
   "keywords": [
     "i18n",
     "internationalization",
@@ -31,6 +31,18 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./iso-639": {
+      "types": "./dist/iso-639.d.ts",
+      "import": "./dist/iso-639.js"
+    },
+    "./iso-3166": {
+      "types": "./dist/iso-3166.d.ts",
+      "import": "./dist/iso-3166.js"
+    },
+    "./iso-4217": {
+      "types": "./dist/iso-4217.d.ts",
+      "import": "./dist/iso-4217.js"
     }
   },
   "scripts": {
@@ -38,14 +50,14 @@
     "dev": "plug -w lib -w test coverage"
   },
   "devDependencies": {
-    "@plugjs/cov8": "^0.7.21",
-    "@plugjs/expect5": "^0.7.21",
+    "@plugjs/cov8": "^0.7.22",
+    "@plugjs/expect5": "^0.7.22",
     "@plugjs/oxc": "^0.1.23",
-    "@plugjs/plug": "^0.7.21",
+    "@plugjs/plug": "^0.7.22",
     "@plugjs/tsgo": "^0.1.10",
     "@types/jsdom": "^30.0.0",
     "expect-type": "^1.4.0",
-    "jsdom": "^31.1.0",
+    "jsdom": "^31.3.0",
     "vue": "^3.5.47"
   },
   "peerDependencies": {
